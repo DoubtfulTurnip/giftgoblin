@@ -92,4 +92,4 @@ Open an [issue](https://github.com/DoubtfulTurnip/giftgoblin/issues) or submit a
 
 ## Licence
 
-[MIT](LICENSE) for the project source. Third-party components retain their own terms. The bundled Gradle wrapper is Apache License 2.0; see its [licence](frontend/android/gradle/wrapper/LICENSE-APACHE-2.0.txt) and the copyright headers in the wrapper scripts.
+[MIT](LICENSE) for the project source. Third-party components retain their own terms. The bundled Gradle wrapper is Apache License 2.0; see its [licence](docs/third-party/GRADLE-APACHE-2.0.txt) and the copyright headers in the wrapper scripts.
