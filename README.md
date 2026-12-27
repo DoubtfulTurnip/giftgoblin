@@ -6,7 +6,7 @@ GiftGoblin is a self-hosted web app for wishlists, gift reservations, groups, Se
 
 I build and maintain this project primarily for my own use, with substantial help from AI. I share it in the hope it may be useful to others; feedback is welcome.
 
-**Contents:** [Features](#features) | [Android app](#android-app) | [Start from source](#start-from-source) | [Single sign-on and account recovery](#single-sign-on-and-account-recovery) | [Development](#development) | [Release scope](#release-scope) | [Ending Secret Santa and email digests](#ending-secret-santa-and-email-digests) | [Contributing and support](#contributing-and-support) | [Licence](#licence)
+**Contents:** [Features](#features) | [Android app](#android-app) | [Start from source](#start-from-source) | [Single sign-on and account recovery](#single-sign-on-and-account-recovery) | [Development](#development) | [Release scope](#release-scope) | [Ending Secret Santa and email digests](#ending-secret-santa-and-email-digests) | [Contributing and support](#contributing-and-support) | [Licence](#licence) | [Versioned web images](#versioned-web-images)
 
 ## Features
 
@@ -93,3 +93,7 @@ Open an [issue](https://github.com/DoubtfulTurnip/giftgoblin/issues) or submit a
 ## Licence
 
 [MIT](LICENSE) for the project source. Third-party components retain their own terms. The bundled Gradle wrapper is Apache License 2.0; see its [licence](docs/third-party/GRADLE-APACHE-2.0.txt) and the copyright headers in the wrapper scripts.
+
+## Versioned web images
+
+The Android release remains automatic and signed only on the trusted release workflow. To publish web images for a future released version, a maintainer can manually run the existing **Publish public web images** workflow on that version's tag. It verifies the published Android release and source version, scans the same three images and records exact digests and semantic version tags in the existing public GHCR packages. The ordinary manual default-branch build still produces revision tags. No new signing keys or private deployment settings are required.
