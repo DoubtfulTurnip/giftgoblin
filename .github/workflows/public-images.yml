@@ -4,6 +4,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: giftgoblin-public-images
+  cancel-in-progress: false
+
 jobs:
   publish:
     if: github.repository == 'DoubtfulTurnip/giftgoblin' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && startsWith(github.ref_name, 'v')))
@@ -34,7 +38,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          : > "$RUNNER_TEMP/existing-image-digests"
           build() {
+            image="$BASE_IMAGE-$1"
+            ref="$image:sha-$GITHUB_SHA"
+            digest="$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              version="${GITHUB_REF_NAME#v}"
+              alias="$(docker buildx imagetools inspect "$image:$version" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
+              if [[ -n "$alias" ]]; then
+                [[ -z "$digest" || "$digest" == "$alias" ]]
+                digest="$alias"
+              fi
+            fi
+            if [[ -n "$digest" ]]; then
+              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+              docker pull --platform linux/amd64 "$image@$digest"
+              test "$(docker image inspect "$image@$digest" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+              docker tag "$image@$digest" "$ref"
+              printf '%s %s\n' "$1" "$digest" >> "$RUNNER_TEMP/existing-image-digests"
+              return
+            fi
             docker buildx build --platform linux/amd64 --load --provenance=false --sbom=false \
               --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
@@ -79,8 +103,21 @@ jobs:
           for component in backend frontend worker; do
             image="$BASE_IMAGE-$component"
             sha_ref="$image:sha-$GITHUB_SHA"
-            docker push --platform linux/amd64 "$sha_ref"
-            digest="$(docker buildx imagetools inspect "$sha_ref" --format '{{.Manifest.Digest}}')"
+            prior="$(awk -v component="$component" '$1 == component { print $2 }' "$RUNNER_TEMP/existing-image-digests")"
+            existing="$(docker buildx imagetools inspect "$sha_ref" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
+            if [[ -n "$prior" ]]; then
+              digest="$prior"
+              if [[ -n "$existing" ]]; then
+                test "$existing" = "$digest"
+              else
+                docker buildx imagetools create --prefer-index=false --tag "$sha_ref" "$image@$digest"
+              fi
+            else
+              test -z "$existing"
+              docker push --platform linux/amd64 "$sha_ref"
+              digest="$(docker buildx imagetools inspect "$sha_ref" --format '{{.Manifest.Digest}}')"
+            fi
+            test "$(docker buildx imagetools inspect "$sha_ref" --format '{{.Manifest.Digest}}')" = "$digest"
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             if [[ "$GITHUB_REF_TYPE" == tag ]]; then
               version="${GITHUB_REF_NAME#v}"
