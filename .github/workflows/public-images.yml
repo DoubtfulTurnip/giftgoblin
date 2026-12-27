@@ -6,7 +6,7 @@ permissions: {}
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.repository == 'DoubtfulTurnip/giftgoblin' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && startsWith(github.ref_name, 'v')))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -15,9 +15,21 @@ jobs:
     env:
       BASE_IMAGE: ghcr.io/doubtfulturnip/giftgoblin-public
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Verify release tag and published Android release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          git merge-base --is-ancestor HEAD "refs/remotes/origin/$DEFAULT_BRANCH"
+          test "v$(cat VERSION)" = "$GITHUB_REF_NAME"
+          test "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease)')" = false
       - name: Build amd64 images
         shell: bash
         run: |
@@ -65,5 +77,20 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
           for component in backend frontend worker; do
-            docker push --platform linux/amd64 "$BASE_IMAGE-$component:sha-$GITHUB_SHA"
+            image="$BASE_IMAGE-$component"
+            sha_ref="$image:sha-$GITHUB_SHA"
+            docker push --platform linux/amd64 "$sha_ref"
+            digest="$(docker buildx imagetools inspect "$sha_ref" --format '{{.Manifest.Digest}}')"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              version="${GITHUB_REF_NAME#v}"
+              existing="$(docker buildx imagetools inspect "$image:$version" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
+              if [[ -n "$existing" ]]; then
+                test "$existing" = "$digest"
+              else
+                docker buildx imagetools create --prefer-index=false --tag "$image:$version" "$image@$digest"
+              fi
+              test "$(docker buildx imagetools inspect "$image:$version" --format '{{.Manifest.Digest}}')" = "$digest"
+            fi
+            printf '%s@%s\n' "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
           done
