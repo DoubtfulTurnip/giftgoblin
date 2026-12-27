@@ -4,6 +4,8 @@
 
 GiftGoblin is a self-hosted web app for wishlists, gift reservations, groups, Secret Santa, and price tracking. It ships a React frontend, a FastAPI backend, and a background worker. The signed Android app is provided in GitHub Releases.
 
+I build and maintain this project primarily for my own use, with substantial help from AI. I share it in the hope it may be useful to others; feedback is welcome.
+
 **Contents:** [Features](#features) | [Android app](#android-app) | [Start from source](#start-from-source) | [Single sign-on and account recovery](#single-sign-on-and-account-recovery) | [Development](#development) | [Release scope](#release-scope) | [Ending Secret Santa and email digests](#ending-secret-santa-and-email-digests) | [Contributing and support](#contributing-and-support) | [Licence](#licence)
 
 ## Features
@@ -90,4 +92,4 @@ Open an [issue](https://github.com/DoubtfulTurnip/giftgoblin/issues) or submit a
 
 ## Licence
 
-[MIT](LICENSE).
+[MIT](LICENSE) for the project source. Third-party components retain their own terms. The bundled Gradle wrapper is Apache License 2.0; see its [licence](docs/third-party/GRADLE-APACHE-2.0.txt) and the copyright headers in the wrapper scripts.
