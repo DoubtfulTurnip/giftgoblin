@@ -31,4 +31,7 @@ RUN set -eux; \
     apk del .python-rundeps; \
     if apk info -e sqlite-libs; then echo 'SQLite is still required at runtime' >&2; exit 1; fi; \
     python -c "import importlib.util; assert importlib.util.find_spec('_sqlite3') is None"; \
-    python -m pip check
+    python -m pip check; \
+    python -m pip uninstall --yes --no-input pip; \
+    rm -f /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl; \
+    python -c "import importlib.util; assert importlib.util.find_spec('pip') is None"
