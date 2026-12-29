@@ -86,6 +86,13 @@ recipient, while existing daily wishlist updates, monthly broken-link summaries 
 expiry emails keep their original cadence and recipient preferences. Sign-in/recovery codes,
 invitations, explicit link requests and other time-sensitive transactional messages remain immediate.
 
+All transactional emails and digests use a consistent, responsive, text-first layout. Grouped price-watch
+alerts list affected items once, share repeated failure explanations and provide a single relevant action.
+Birthday, wishlist, reservation, group and Secret Santa messages use the same branded styling; all mail
+has a plain-text alternative. Email previews can be rendered locally from synthetic fixtures with
+`python tests/render_email_previews.py <output-directory>` in the backend directory (optional Playwright
+with Microsoft Edge installed), without sending mail or opening external links.
+
 ## Contributing and support
 
 Open an [issue](https://github.com/DoubtfulTurnip/giftgoblin/issues) or submit a focused pull request. Include reproducible steps and redacted logs; never attach private wishlist data, access tokens or deployment credentials.

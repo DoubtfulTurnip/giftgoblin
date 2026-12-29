@@ -1,5 +1,5 @@
 """Content for the "your reservation ends tomorrow" email. The worker wraps the HTML in the branded shell and sends it."""
-import html
+from app.core.email_templates import Safe, b, box, button, frag, heading, link, list_rows, p, wishlist_url
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -64,50 +64,21 @@ def build_expiry_email(
         "Happy gifting!\n- GiftGoblin"
     )
 
-    rows = []
-    for r in reservations:
-        title = html.escape(r.item_title)
-        if base:
-            title = (
-                f'<a href="{html.escape(base)}/wishlists/{r.wishlist_id}" '
-                f'style="color:#15803d;text-decoration:none;font-weight:600">{title}</a>'
-            )
-        else:
-            title = f"<strong>{title}</strong>"
-        rows.append(
-            "<tr>"
-            f'<td style="padding:12px 16px;font-size:15px;color:#374151;border-bottom:1px solid #f3f4f6">{title}<br>'
-            f'<span style="font-size:13px;color:#6b7280">{html.escape(r.owner_name)}&#8217;s &#8220;{html.escape(r.wishlist_name)}&#8221;</span></td>'
-            f'<td style="padding:12px 16px;font-size:14px;color:#b45309;border-bottom:1px solid #f3f4f6;white-space:nowrap;text-align:right">'
-            f"Ends {html.escape(format_when(r.expires_at, tz_name))}</td>"
-            "</tr>"
-        )
-
-    cta = ""
-    if base:
-        target = f"{base}/wishlists/{reservations[0].wishlist_id}" if not many else base
-        label = "Mark it as bought" if not many else "Open GiftGoblin"
-        cta = (
-            '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px"><tr><td align="center">'
-            f'<a href="{html.escape(target)}" style="display:inline-block;background:#16a34a;color:#ffffff;'
-            f'text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:600;font-size:15px">{label} &#8594;</a>'
-            "</td></tr></table>"
-        )
-
-    content = f"""
-<h2 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#111827">&#9203; {'Reservations end tomorrow' if many else 'Reservation ends tomorrow'}</h2>
-<p style="margin:0 0 24px;font-size:15px;color:#6b7280">Buy it soon, or it goes back on the shelf.</p>
-<p style="margin:0 0 16px;font-size:15px;color:#374151">Hi <strong>{html.escape(user_name)}</strong>,</p>
-<p style="margin:0 0 20px;font-size:15px;color:#374151">{html.escape(intro)}</p>
-<table width="100%" cellpadding="0" cellspacing="0" border="0"
-       style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;margin:0 0 20px">
-  <tr><td>
-    <table width="100%" cellpadding="0" cellspacing="0" border="0">
-      {''.join(rows)}
-    </table>
-  </td></tr>
-</table>
-<p style="margin:0 0 8px;font-size:15px;color:#374151">Already bought it? Open the list and mark it as purchased so nobody else buys it too.</p>
-{cta}
-<p style="margin:24px 0 0;font-size:12px;color:#9ca3af;text-align:center">You can turn these reminders off in your notification settings.</p>"""
+    rows = [
+        frag(Safe("<strong>"), link(r.item_title, wishlist_url(frontend_url, r.wishlist_id)), Safe("</strong><br>"),
+             Safe('<span style="color:#52635a;font-size:14px">'), r.owner_name, "'s ", r.wishlist_name,
+             Safe('</span><br><span style="font-size:14px;color:#78350f;font-weight:600">Ends '),
+             format_when(r.expires_at, tz_name), Safe("</span>"))
+        for r in reservations
+    ]
+    target = wishlist_url(frontend_url, reservations[0].wishlist_id) if not many else base
+    content = frag(
+        heading("Reservations end tomorrow" if many else "Reservation ends tomorrow", icon="&#9203;"),
+        p("Hi ", b(user_name), ","),
+        p(intro),
+        box(list_rows(rows), padding="2px 14px"),
+        p("Already bought it? Open the list and mark it as purchased so nobody else buys it too."),
+        button("Mark it as bought" if not many else "Open GiftGoblin", target),
+        p("You can turn these reminders off in your notification settings.", muted=True, small=True),
+    )
     return subject, text, content

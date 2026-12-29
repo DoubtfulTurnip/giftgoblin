@@ -1,7 +1,12 @@
 import html
+from urllib.parse import urlsplit
 from typing import NamedTuple, Optional, Sequence
 
-GREEN = "#16a34a"
+GREEN = "#117a38"
+INK = "#17251d"
+MUTED = "#52635a"
+LINE = "#dae6dd"
+SURFACE = "#f5f9f5"
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
 
@@ -35,10 +40,24 @@ def em(text) -> Safe:
     return Safe(f"<em>{esc(text)}</em>")
 
 
+def safe_http_url(value) -> str:
+    if not isinstance(value, str) or not value or any(ord(ch) < 33 or ord(ch) == 127 for ch in value) or "\\" in value:
+        return ""
+    try:
+        parts = urlsplit(value)
+        if parts.scheme in ("https", "http") and parts.hostname and parts.username is None and parts.password is None:
+            _ = parts.port  # Reject malformed port syntax.
+            return value
+    except ValueError:
+        pass
+    return ""
+
+
 def link(label, url) -> Safe:
+    url = safe_http_url(url)
     if not url:
         return Safe(esc(label))
-    return Safe(f'<a href="{esc(url)}" style="color:{GREEN};text-decoration:underline">{esc(label)}</a>')
+    return Safe(f'<a href="{esc(url)}" style="color:{GREEN};text-decoration:underline;overflow-wrap:anywhere;word-break:break-word">{esc(label)}</a>')
 
 
 def url_for(base: str, path: str = "") -> str:
@@ -58,95 +77,98 @@ def item_url(base: str, wishlist_id: int, item_id: int) -> str:
 
 def heading(title: str, subtitle: Optional[str] = None, icon: str = "") -> Safe:
     prefix = f"{icon} " if icon else ""
-    out = f'<h2 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#111827">{prefix}{esc(title)}</h2>'
+    out = f'<h1 style="margin:0 0 8px;font-size:24px;line-height:1.25;font-weight:700;color:{INK};overflow-wrap:anywhere;word-break:break-word">{prefix}{esc(title)}</h1>'
     if subtitle:
-        out += f'<p style="margin:0 0 24px;font-size:15px;color:#6b7280">{esc(subtitle)}</p>'
+        out += f'<p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:{MUTED}">{esc(subtitle)}</p>'
     else:
         out += '<div style="margin:0 0 18px"></div>'
     return Safe(out)
 
 
-def p(*parts, muted: bool = False, small: bool = False) -> Safe:
-    colour = "#6b7280" if muted else "#374151"
-    size = "13px" if small else "15px"
-    return Safe(f'<p style="margin:0 0 16px;font-size:{size};color:{colour};line-height:1.5">{frag(*parts)}</p>')
+def p(*parts, muted: bool = False, small: bool = False, compact: bool = False) -> Safe:
+    colour = MUTED if muted else INK
+    size = "14px" if small else "16px"
+    margin = "0 0 6px" if compact else "0 0 14px"
+    return Safe(f'<p style="margin:{margin};font-size:{size};color:{colour};line-height:1.55;overflow-wrap:anywhere;word-break:break-word">{frag(*parts)}</p>')
 
 
 def button(label: str, url: str, secondary: bool = False) -> Safe:
+    url = safe_http_url(url)
     if not url:
         return Safe("")
-    if secondary:
-        style = (
-            f"display:inline-block;background:#ffffff;color:{GREEN};text-decoration:none;"
-            f"padding:11px 28px;border-radius:8px;font-weight:600;font-size:15px;border:2px solid {GREEN}"
-        )
-    else:
-        style = (
-            f"display:inline-block;background:{GREEN};color:#ffffff;text-decoration:none;"
-            "padding:13px 32px;border-radius:8px;font-weight:600;font-size:15px"
-        )
+    bg, fg = ("#ffffff", GREEN) if secondary else (GREEN, "#ffffff")
     return Safe(
-        '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px">'
-        f'<tr><td align="center"><a href="{esc(url)}" style="{style}">{esc(label)} &#8594;</a></td></tr></table>'
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:20px auto 0;max-width:100%">'
+        f'<tr><td align="center" bgcolor="{bg}" style="background:{bg};border:1px solid {GREEN};border-radius:7px;mso-padding-alt:13px 24px">'
+        f'<a href="{esc(url)}" style="display:inline-block;background:{bg};color:{fg};text-decoration:none;'
+        f'padding:13px 24px;line-height:20px;font-weight:700;font-size:16px;border-radius:7px;overflow-wrap:anywhere">{esc(label)}</a></td></tr></table>'
     )
 
 
 def buttons(*specs) -> Safe:
-    out = []
-    for i, (label, url) in enumerate(specs):
-        out.append(button(label, url, secondary=i > 0))
-    return Safe("".join(out))
+    return Safe("".join(button(label, url, secondary=i > 0) for i, (label, url) in enumerate(specs)))
 
 
-def box(*inner, padding: str = "16px 20px") -> Safe:
+def box(*inner, padding: str = "14px 16px") -> Safe:
     return Safe(
-        '<table width="100%" cellpadding="0" cellspacing="0" border="0" '
-        'style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;margin:0 0 8px">'
-        f'<tr><td style="padding:{padding}">{"".join(_part(i) for i in inner)}</td></tr></table>'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        f'style="background:{SURFACE};border:1px solid {LINE};border-radius:8px;margin:0 0 14px;table-layout:fixed">'
+        f'<tr><td style="padding:{padding};overflow-wrap:anywhere;word-break:break-word">{"".join(_part(i) for i in inner)}</td></tr></table>'
     )
 
 
 def list_rows(rows: Sequence) -> Safe:
     body = "".join(
-        f'<tr><td style="padding:9px 0;border-bottom:1px solid #f3f4f6;font-size:15px;color:#374151;line-height:1.5">'
+        f'<tr><td style="padding:12px 0;{"border-bottom:1px solid " + LINE + ";" if i < len(rows)-1 else ""}font-size:15px;color:{INK};line-height:1.55;overflow-wrap:anywhere;word-break:break-word">'
         f"{_part(r)}</td></tr>"
-        for r in rows
+        for i, r in enumerate(rows)
     )
-    return Safe(f'<table width="100%" cellpadding="0" cellspacing="0" border="0">{body}</table>')
+    return Safe(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed">{body}</table>')
 
 
 def wrap(content: str, base_url: str = "", footer_note: Optional[str] = None) -> str:
-    home = url_for(base_url)
-    brand = "&#127873; GiftGoblin"
+    home = safe_http_url(url_for(base_url))
+    brand = "GiftGoblin"
     if home:
-        brand = f'<a href="{esc(home)}" style="color:#ffffff;text-decoration:none">{brand}</a>'
+        brand = f'<a href="{esc(home)}" style="color:#ffffff;text-decoration:none">GiftGoblin</a>'
     note = f"<br>{esc(footer_note)}" if footer_note else ""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<style type="text/css">
+  @media only screen and (max-width: 480px) {{
+    .email-outer {{ padding:8px 6px !important; }}
+    .email-body {{ padding:20px 16px !important; }}
+    .email-header {{ padding:14px 16px !important; }}
+  }}
+</style>
 </head>
-<body style="margin:0;padding:0;background:#f3f4f6;font-family:{FONT}">
-<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f4f6">
-  <tr><td align="center" style="padding:32px 16px">
-    <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%">
+<body style="margin:0;padding:0;background:#edf3ee;font-family:{FONT};color:{INK};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#edf3ee" style="background:#edf3ee">
+  <tr><td class="email-outer" align="center" style="padding:24px 12px">
+    <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;table-layout:fixed">
       <tr>
-        <td style="background:{GREEN};border-radius:12px 12px 0 0;padding:20px 32px">
-          <span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.3px">{brand}</span>
+        <td class="email-header" bgcolor="#135d32" style="background:#135d32;border-radius:10px 10px 0 0;padding:15px 24px">
+          <span style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-0.2px">&#127873; {brand}</span>
         </td>
       </tr>
       <tr>
-        <td style="background:#ffffff;padding:32px;border-radius:0 0 12px 12px">
+        <td class="email-body" bgcolor="#ffffff" style="background:#ffffff;padding:24px;border-radius:0 0 10px 10px;overflow-wrap:anywhere;word-break:break-word">
           {content}
-          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px">
-            <tr><td style="border-top:1px solid #e5e7eb;padding-top:20px;text-align:center;font-size:12px;color:#9ca3af">
-              Happy gifting! &#8212; The GiftGoblin team{note}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px">
+            <tr><td style="border-top:1px solid {LINE};padding-top:16px;text-align:center;font-size:13px;line-height:1.5;color:{MUTED}">
+              Sent by GiftGoblin{note}
             </td></tr>
           </table>
         </td>
       </tr>
     </table>
+    <!--[if mso]></td></tr></table><![endif]-->
   </td></tr>
 </table>
 </body>
@@ -214,14 +236,14 @@ def broken_links_email(name: str, links: Sequence, wishlist_id: Optional[int], b
         why,
         "What you can do:\n" + "\n".join(f"  {i}. {s}" for i, s in enumerate(steps, 1)),
         f"Open your wishlist: {target}" if target else "Log in to GiftGoblin to add the details.",
-        "— GiftGoblin",
+        "- GiftGoblin",
     )
     rows = []
     for e in entries:
         rows.append(frag(
             Safe('<span style="font-weight:600;color:#111827">'),
             link(e.title, item_link_for(e)),
-            Safe('</span><br><span style="font-size:14px;color:#6b7280">'),
+            Safe('</span><br><span style="font-size:14px;color:#52635a">'),
             _broken_reason(e.reason),
             Safe("</span>"),
         ))
@@ -233,11 +255,11 @@ def broken_links_email(name: str, links: Sequence, wishlist_id: Optional[int], b
         ),
         p("Hi ", b(name), ","),
         p(intro),
-        box(list_rows(rows), padding="4px 20px"),
+        box(list_rows(rows), padding="3px 14px"),
         p(why, muted=True, small=True),
         p(b("What you can do")),
         Safe(
-            '<ol style="margin:0 0 16px;padding-left:20px;font-size:15px;color:#374151;line-height:1.6">'
+            '<ol style="margin:0 0 16px;padding-left:20px;font-size:15px;color:#17251d;line-height:1.6">'
             + "".join(f"<li>{esc(s)}</li>" for s in steps)
             + "</ol>"
         ),
@@ -260,7 +282,7 @@ def price_watch_warning_email(name: str, title: str, reason: str, detail: str, f
         "GiftGoblin",
     )
     content = frag(
-        heading("Price checks are failing", f"We are having trouble checking the price of {title}.", icon="&#9888;&#65039;"),
+        heading("Price checks are failing", icon="&#9888;&#65039;"),
         p("Hi ", b(name), ","),
         p("The last ", b(_plural(failures, "price check")), " for ", b(title), " in a row failed."),
         box(p(b(reason)), p(detail, muted=True, small=True)),
@@ -284,7 +306,7 @@ def price_watch_paused_email(name: str, title: str, reason: str, detail: str, fa
         "GiftGoblin",
     )
     content = frag(
-        heading("Price watching paused", f"We have stopped checking the price of {title}.", icon="&#9208;&#65039;"),
+        heading("Price watching paused", icon="&#9208;&#65039;"),
         p("Hi ", b(name), ","),
         p("Price watching for ", b(title), " has been paused after ", b(_plural(failures, "failed check")), " in a row."),
         box(p(b(reason)), p(detail, muted=True, small=True)),
@@ -309,7 +331,7 @@ def price_watch_paused_admin_email(name: str, title: str, reason: str, detail: s
         "GiftGoblin",
     )
     content = frag(
-        heading("Price watching paused", f"An item stopped being checked: {title}.", icon="&#9208;&#65039;"),
+        heading("Price watching paused", icon="&#9208;&#65039;"),
         p("Hi ", b(name), ","),
         p("Price watching was paused for ", b(title), " after ", b(_plural(failures, "failed check")), " in a row. ",
           f"Everyone watching it ({watchers}) will get a grouped update."),
@@ -338,8 +360,7 @@ def tier_unavailable_admin_email(name: str, tier_label: str, reason: str, resume
         p("Hi ", b(name), ","),
         p(b(tier_label), " stopped accepting requests, so GiftGoblin has paused it."),
         box(p(b(reason)), p(f"It will be tried again {resumes_in}.", muted=True, small=True)),
-        p("While it is paused, shops that only ", tier_label, " can read will fail to load. "
-          "Price watches stay active, and shoppers do not receive an outage email."),
+        p("Shops that only ", tier_label, " can read may fail to load. Price watches stay active, and shoppers do not receive an outage email."),
         p("On a free plan, check the usage on your account, or set a monthly fetch limit in the Admin panel so "
           "GiftGoblin stops before the plan runs out."),
         buttons(("Open Admin Panel", admin_url)),
@@ -357,7 +378,7 @@ def tier_recovered_admin_email(name: str, tier_label: str, base_url: str) -> Ema
         "GiftGoblin",
     )
     content = frag(
-        heading(f"{tier_label} is working again", "The page-reading service has recovered."),
+        heading(f"{tier_label} is working again"),
         p("Hi ", b(name), ","),
         p(message),
         buttons(("Open Admin Panel", admin_url)),
@@ -394,15 +415,12 @@ def digest_email(name: str, entries: Sequence[DigestEntry], base_url: str) -> Em
         "Here's what your group members have been up to in the last 24 hours:",
         "\n".join(lines),
         f"See what's new: {url_for(base_url)}" if url_for(base_url) else "Log in to GiftGoblin to see what's new!",
-        "Happy gifting!\n— GiftGoblin",
+        "Happy gifting!\n- GiftGoblin",
     )
     content = frag(
-        Safe(
-            '<h2 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#111827">&#128203; Today&#8217;s Wishlist Updates</h2>'
-            '<p style="margin:0 0 24px;font-size:15px;color:#6b7280">Here&#8217;s what your group members have been up to in the last 24 hours.</p>'
-        ),
+        heading("Today’s wishlist updates", "See what your group members have added or changed in the last 24 hours.", "&#128203;"),
         p("Hi ", b(name), ","),
-        box(list_rows(rows), padding="4px 20px"),
+        box(list_rows(rows), padding="3px 14px"),
         button("See What’s New", url_for(base_url)),
     )
     return Email("GiftGoblin — Today's Wishlist Updates", text, wrap(content, base_url))
@@ -411,15 +429,12 @@ def digest_email(name: str, entries: Sequence[DigestEntry], base_url: str) -> Em
 def birthday_email(person_name: str, days: int, wishlists: Sequence[tuple], base_url: str) -> Email:
     if days == 0:
         timing_text = "today"
-        timing_display = "Today is their birthday! &#127874;"
         badge_bg, badge_fg, badge = "#fef3c7", "#92400e", "&#127874; Today!"
     elif days == 1:
         timing_text = "tomorrow"
-        timing_display = "Their birthday is tomorrow &#127881;"
         badge_bg, badge_fg, badge = "#fef3c7", "#92400e", "&#127881; Tomorrow"
     else:
         timing_text = f"in {days} days"
-        timing_display = f"Their birthday is in {days} days &#128197;"
         badge_bg, badge_fg, badge = "#f0fdf4", "#15803d", f"&#128197; In {days} days"
 
     home = url_for(base_url)
@@ -438,30 +453,26 @@ def birthday_email(person_name: str, days: int, wishlists: Sequence[tuple], base
     if wishlists:
         lists_block = frag(
             Safe('<p style="margin:20px 0 8px;font-size:15px;font-weight:600;color:#111827">Their wishlists</p>'),
-            box(list_rows([link(n, wishlist_url(base_url, i)) for i, n in wishlists]), padding="4px 20px"),
+            box(list_rows([link(n, wishlist_url(base_url, i)) for i, n in wishlists]), padding="3px 14px"),
         )
     else:
         lists_block = p("They haven't shared a wishlist with you yet.", muted=True)
 
     content = frag(
-        Safe(
-            '<h2 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#111827">&#127874; Birthday Reminder</h2>'
-            '<p style="margin:0 0 24px;font-size:15px;color:#6b7280">Someone in your group has a birthday coming up!</p>'
-        ),
+        heading("Birthday reminder", icon="&#127874;"),
         box(
             Safe(f'<p style="margin:0 0 10px;font-size:18px;font-weight:700;color:#111827">{esc(person_name)}</p>'),
-            Safe(f'<p style="margin:0 0 16px;font-size:15px;color:#374151">{timing_display}</p>'),
             Safe(
                 '<table cellpadding="0" cellspacing="0" border="0"><tr>'
                 f'<td style="background:{badge_bg};color:{badge_fg};padding:5px 14px;border-radius:20px;'
                 f'font-size:13px;font-weight:600">{badge}</td></tr></table>'
             ),
-            padding="24px",
+            padding="16px",
         ),
         lists_block,
         button("Open GiftGoblin", home),
     )
-    return Email(f"Birthday Reminder: {person_name}", _text(*text_lines, "— GiftGoblin"), wrap(content, base_url))
+    return Email(f"Birthday Reminder: {person_name}", _text(*text_lines, "- GiftGoblin"), wrap(content, base_url))
 
 
 def price_drop_email(
@@ -495,29 +506,26 @@ def price_drop_email(
         "Good news! An item on your watchlist has dropped in price.",
         "\n".join(lines),
         "\n".join(links),
-        "Happy gifting!\n— GiftGoblin",
+        "Happy gifting!\n- GiftGoblin",
     )
     content = frag(
-        Safe(
-            '<h2 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#111827">&#128176; Price Drop Alert!</h2>'
-            '<p style="margin:0 0 24px;font-size:15px;color:#6b7280">Good news &#8212; an item on your watchlist just got cheaper.</p>'
-        ),
+        heading("Price drop", "An item on your watchlist just got cheaper.", "&#128176;"),
         p("Hi ", b(name), ","),
         box(
             Safe(f'<p style="margin:0 0 16px;font-size:16px;font-weight:600;color:#111827">{esc(title)}</p>'),
             Safe(
                 '<table cellpadding="0" cellspacing="0" border="0">'
-                '<tr><td style="font-size:14px;color:#9ca3af;padding-right:16px;padding-bottom:6px">Was</td>'
-                f'<td style="font-size:14px;color:#9ca3af;text-decoration:line-through;padding-bottom:6px">{esc(currency_symbol)}{old_price:.2f}</td></tr>'
-                '<tr><td style="font-size:20px;font-weight:700;color:#16a34a;padding-right:16px">Now</td>'
-                f'<td style="font-size:20px;font-weight:700;color:#16a34a">{esc(currency_symbol)}{new_price:.2f}</td></tr></table>'
+                '<tr><td style="font-size:14px;color:#52635a;padding-right:16px;padding-bottom:6px">Was</td>'
+                f'<td style="font-size:14px;color:#52635a;text-decoration:line-through;padding-bottom:6px">{esc(currency_symbol)}{old_price:.2f}</td></tr>'
+                '<tr><td style="font-size:20px;font-weight:700;color:#117a38;padding-right:16px">Now</td>'
+                f'<td style="font-size:20px;font-weight:700;color:#117a38">{esc(currency_symbol)}{new_price:.2f}</td></tr></table>'
             ),
             Safe(
                 '<table cellpadding="0" cellspacing="0" border="0" style="margin-top:14px"><tr>'
                 '<td style="background:#dcfce7;color:#15803d;padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600">'
                 f"Save {esc(currency_symbol)}{savings:.2f} &#8212; {percent:.1f}% off</td></tr></table>"
             ),
-            padding="20px 24px",
+            padding="16px",
         ),
         button("View in GiftGoblin", app_link),
         button("View Item", store_url or "", secondary=bool(app_link)),
@@ -548,32 +556,21 @@ def reserved_items_email(name: str, rows: Sequence[ReservedRow], base_url: str) 
         f"You have {_plural(count, 'item')} reserved on GiftGoblin that you haven't purchased yet:",
         "\n".join(lines),
         "If you've already bought these, mark them as purchased so others know!",
-        "— GiftGoblin",
+        "- GiftGoblin",
     )
-    cell = "padding:10px 16px;font-size:14px;color:#374151;border-bottom:1px solid #f3f4f6"
-    head = "padding:10px 16px;text-align:left;font-size:13px;font-weight:600;color:#6b7280;background:#f3f4f6"
-    body = "".join(
-        "<tr>"
-        f'<td style="{cell}">{link(r.title, item_url(base_url, r.wishlist_id, r.item_id))}</td>'
-        f'<td style="{cell}">{esc(r.owner_name)}&rsquo;s &ldquo;{link(r.wishlist_name, wishlist_url(base_url, r.wishlist_id))}&rdquo;</td>'
-        f'<td style="{cell};color:#6b7280;white-space:nowrap">{esc(r.reserved_on)}</td>'
-        "</tr>"
+    table = box(list_rows([
+        frag(Safe("<strong>"), link(r.title, item_url(base_url, r.wishlist_id, r.item_id)), Safe("</strong>"),
+             Safe('<br><span style="color:#52635a;font-size:14px">'),
+             r.owner_name, "'s ", link(r.wishlist_name, wishlist_url(base_url, r.wishlist_id)),
+             Safe('</span><br><span style="color:#52635a;font-size:14px">Reserved '), r.reserved_on, Safe('</span>'))
         for r in rows
-    )
-    table = Safe(
-        '<table width="100%" cellpadding="0" cellspacing="0" border="0" '
-        'style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;margin:0 0 20px">'
-        f'<tr><th style="{head}">Item</th><th style="{head}">Wishlist</th><th style="{head}">Reserved</th></tr>{body}</table>'
-    )
+    ]), padding="3px 14px")
     verb = "haven&#8217;t" if count != 1 else "hasn&#8217;t"
     content = frag(
-        Safe(
-            '<h2 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#111827">&#127873; Reserved Items Reminder</h2>'
-            '<p style="margin:0 0 24px;font-size:15px;color:#6b7280">Don&#8217;t forget to mark gifts as purchased!</p>'
-        ),
+        heading("Reserved items reminder", icon="&#127873;"),
         p("Hi ", b(name), ","),
         Safe(
-            f'<p style="margin:0 0 20px;font-size:15px;color:#374151">You have <strong>{_plural(count, "reserved item")}</strong> '
+            f'<p style="margin:0 0 20px;font-size:15px;color:#17251d">You have <strong>{_plural(count, "reserved item")}</strong> '
             f"that {verb} been marked as purchased yet:</p>"
         ),
         table,
@@ -581,7 +578,7 @@ def reserved_items_email(name: str, rows: Sequence[ReservedRow], base_url: str) 
         button("Open GiftGoblin", url_for(base_url)),
     )
     return Email(
-        "Your Reserved Items — GiftGoblin",
+        "Your Reserved Items - GiftGoblin",
         text,
         wrap(content, base_url, "You can turn off these reminders in your notification settings."),
     )
@@ -604,16 +601,16 @@ def bug_status_email(
         f"Report: {summary}",
         note_text,
         f"You can view your notifications at {settings_url}" if settings_url else "",
-        "— GiftGoblin",
+        "- GiftGoblin",
     )
     content = frag(
-        heading("Report Update", f"Your {type_label} has been {status}.", "&#9989;"),
+        heading("Report update", icon="&#9989;"),
         p("Hi ", b(name), ","),
         p("Your ", b(type_label), " has been marked as ", b(status), "."),
-        box(Safe(f'<p style="margin:0;font-size:15px;color:#374151"><em>{esc(summary)}</em></p>')),
+        box(Safe(f'<p style="margin:0;font-size:15px;color:#17251d"><em>{esc(summary)}</em></p>')),
         Safe(
             f'<p style="margin:16px 0 6px;font-size:14px;font-weight:600;color:#111827">Resolution note</p>'
-            f'<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.5">{esc(resolution_note)}</p>'
+            f'<p style="margin:0 0 16px;font-size:15px;color:#17251d;line-height:1.5">{esc(resolution_note)}</p>'
         ) if resolution_note else Safe(""),
         button("View in Settings", settings_url),
     )
@@ -627,10 +624,10 @@ def group_invite_email(invitee: str, inviter: str, group_name: str, base_url: st
         f"{inviter} has invited you to join the group \"{group_name}\" on GiftGoblin.",
         f"Accept or decline the invitation from your Settings page: {settings_url}" if settings_url
         else "Log in to accept or decline the invitation from your Settings page.",
-        "Happy gifting!\n— GiftGoblin",
+        "Happy gifting!\n- GiftGoblin",
     )
     content = frag(
-        heading("Group Invitation", f"{inviter} wants you in their group.", "&#127873;"),
+        heading("Group invitation", icon="&#127873;"),
         p("Hi ", b(invitee), ","),
         p(b(inviter), " has invited you to join the group ", b(group_name), " on GiftGoblin."),
         p("Accept or decline the invitation from your Settings page."),
@@ -646,7 +643,7 @@ def test_email(host: str, port: int, from_address: str, to_address: str, base_ur
         f"SMTP server: {host}:{port}\nSent from: {from_address}\nSent to: {to_address}",
         "You received this because an admin pressed \"Send test email\" in the Admin panel, under the email settings.",
         f"Admin panel: {admin_url}" if admin_url else "",
-        "— GiftGoblin",
+        "- GiftGoblin",
     )
     rows = [
         frag(b("SMTP server: "), f"{host}:{port}"),
@@ -654,9 +651,9 @@ def test_email(host: str, port: int, from_address: str, to_address: str, base_ur
         frag(b("Sent to: "), to_address),
     ]
     content = frag(
-        heading("Test Email", "Your email settings are working.", "&#9989;"),
-        p("This is a test email from GiftGoblin. If you can read this, GiftGoblin can send email."),
-        box(list_rows(rows), padding="4px 20px"),
+        heading("Email settings test", icon="&#9989;"),
+        p("Your email settings are working."),
+        box(list_rows(rows), padding="3px 14px"),
         p(
             "You received this because an admin pressed ", b("Send test email"),
             " in the Admin panel, under the email settings.",
@@ -695,7 +692,7 @@ def group_added_email(name: str, adder: str, group_name: str, base_url: str) -> 
         f"{adder} added you to the group \"{group_name}\" on GiftGoblin.",
         "You can now see wishlists shared with this group.",
         f"Open your groups: {groups_url}" if groups_url else "",
-        "— GiftGoblin",
+        "- GiftGoblin",
     )
     content = frag(
         heading("You’ve Been Added to a Group", None, "&#127881;"),
@@ -726,7 +723,7 @@ def new_report_admin_email(
         f"Description:\n{description}",
         page_text,
         f"View all reports: {admin_url}" if admin_url else "",
-        "— GiftGoblin",
+        "- GiftGoblin",
     )
     page_block = (
         p("Page: ", link(page_url, page_url), muted=True, small=True) if page_url and page_url.startswith(("http://", "https://"))
@@ -737,7 +734,7 @@ def new_report_admin_email(
         p(b("Summary: "), summary),
         Safe(
             f'<div style="background:#f9fafb;border-left:3px solid {accent};padding:12px 16px;border-radius:4px;margin:0 0 16px">'
-            f'<pre style="white-space:pre-wrap;font-family:inherit;font-size:15px;color:#374151;margin:0">{esc(description)}</pre></div>'
+            f'<pre style="white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-family:inherit;font-size:15px;color:#17251d;margin:0">{esc(description)}</pre></div>'
         ),
         page_block,
         button("View in Admin Panel", admin_url),
@@ -749,7 +746,7 @@ def login_notification_email(username: str, email: str, login_time: str, ip: str
     text = _text(
         "A user has logged in to GiftGoblin.",
         f"Username: {username}\nEmail:    {email}\nTime:     {login_time}\nIP:       {ip}",
-        "— GiftGoblin",
+        "- GiftGoblin",
     )
     rows = [
         frag(b("Username: "), username),
@@ -758,8 +755,8 @@ def login_notification_email(username: str, email: str, login_time: str, ip: str
         frag(b("IP: "), ip),
     ]
     content = frag(
-        heading("Login Notification", "A user has logged in to GiftGoblin.", "&#128273;"),
-        box(list_rows(rows), padding="4px 20px"),
+        heading("New sign-in", "A user has logged in to GiftGoblin.", "&#128273;"),
+        box(list_rows(rows), padding="3px 14px"),
         button("Open Admin Panel", url_for(base_url, "/admin")),
     )
     return Email(f"[GiftGoblin] Login: {username}", text, wrap(content, base_url))
